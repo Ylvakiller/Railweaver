@@ -3,8 +3,7 @@ Version: 0.3.0
 Date: 2026-12-28
   Changes:
     - Rename the local manual rail layer to Railweaver with its own mod, GUI, shortcut, setting and locale IDs.
-    - Recover surviving Railwright layout slots, names, drafts and loaded layouts using native mod-data migration.
-    - Remove migrated obsolete GUI and pause construction with all old work queues discarded.
+    - Use an independent mod identity without migrating data from the unrelated Railwright portal mod.
     - Retain the 0.2.11 cliff controls, adaptive elevated supports and other rail-layer features.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.11

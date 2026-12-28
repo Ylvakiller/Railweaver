@@ -9,8 +9,5 @@
     "base >= 2.1.28",
     "? elevated-rails"
   ],
-  "migrates_from": [
-    "railwright"
-  ],
   "homepage": "https://github.com/Ylvakiller/Railweaver"
 }

@@ -3,26 +3,12 @@
 Manual rail construction for Factorio 2.1.28 or later, implemented independently of the old F.A.R.L. mod.
 
 
-## Migrating an earlier local installation
+## Existing blueprints
 
-This is the renamed manual-driving rail layer, with a separate internal ID from
-the unrelated Railwright station generator on the mod portal. Disable/remove
-Railwright and enable Railweaver together before loading the save. Factorio's
-native `migrates_from` transfers the old mod storage. Railweaver recovers the
-three saved layout slots, names, drafts and loaded layout when those data still
-exist. Each recovered blueprint is re-imported and must contain four tracks,
-two forward and two backward, with one chain signal marking the driving track.
-A saved slot also needs a matching straight/diagonal pair. Station stops, trains,
-ramps and curves are rejected during this one-time recovery. Valid halves of
-incomplete pairs remain editable drafts. It rebuilds its panel, discards old construction queues and starts disabled.
-It also preserves old blueprint exports in its migration archive.
-
-If the station generator has already replaced a player's old layout data,
-Railweaver starts with the built-in default layout. Blueprint items and library
-blueprints can be imported again. Per-player options and custom key bindings
-use the new namespace and start at their defaults; Ctrl+Shift+R remains the
-default toggle. Old local packages and the removed portal package should stay
-outside the live mods folder.
+Import your existing rail-layout blueprints into Railweaver's saved slots.
+Each layout needs a straight and a diagonal blueprint, with exactly one chain
+signal marking the driving track. Save the pair to run the corner checks, then
+load the slot. Railweaver does not migrate settings or layouts from other mods.
 
 ## Compact panel and saved layouts
 

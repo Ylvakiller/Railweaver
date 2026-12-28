@@ -17,7 +17,6 @@ local N=require("__railweaver__/scripts/messages")
 local Clearing=require("__railweaver__/scripts/clearing")
 local Driving=require("__railweaver__/scripts/driving")
 local M={}
-local RenameMigration=require("__railweaver__/scripts/rename-migration")
 local modes={"current","ground","elevated"}
 local function option(player,name) return player.mod_settings["railweaver-"..name].value end
 local function state_for(player)
@@ -146,7 +145,6 @@ function M.gui(player)
   status(player,state,state.status)
 end
 function M.init()
-  RenameMigration.apply()
   storage.players=storage.players or {}
   storage.railweaver_geometry=nil;storage.railweaver_terrain_boxes=nil;storage.railweaver_starter_templates=nil;storage.railweaver_max_supply=nil
   for _,player in pairs(game.players) do
