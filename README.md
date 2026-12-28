@@ -1,4 +1,4 @@
-# Railweaver 0.3.0
+# Railweaver 0.3.1
 
 Manual rail construction for Factorio 2.1.28 or later, implemented independently of the old F.A.R.L. mod.
 
