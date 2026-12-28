@@ -101,8 +101,10 @@ function M.gui(player)
   if ready==false then state.status="Could not load basic layout: "..why;log("Railweaver: "..state.status) end
   local buttons=mod_gui.get_button_flow(player)
   if not buttons.railweaver_open then
-    buttons.add{type="sprite-button",name="railweaver_open",sprite="item/locomotive",tooltip={"railweaver.title"},style=mod_gui.button_style}
+    buttons.add{type="sprite-button",name="railweaver_open",sprite="railweaver-button",tooltip={"railweaver.title"},style=mod_gui.button_style}
   end
+  -- The launcher survives configuration changes even when the panel is rebuilt.
+  buttons.railweaver_open.sprite="railweaver-button"
   if panel(player) then return end
   local frame=mod_gui.get_frame_flow(player).add{type="frame",name="railweaver_panel",direction="vertical",caption={"railweaver.title"}}
   local row=frame.add{type="flow",name="railweaver_buttons",direction="horizontal"}
