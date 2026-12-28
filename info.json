@@ -4,7 +4,7 @@
   "factorio_version": "2.1",
   "title": "Railweaver",
   "author": "Ylvakiller",
-  "description": "A spriritual successor to F.A.R.L. Factorio 2.1's native rail planner. Rails, curves, ramps, elevated supports, signals, poles, blueprint layouts and optional circuit wires.",
+  "description": "A spriritual successor to F.A.R.L. using Factorio 2.1's native rail planner. Rails, curves, ramps, elevated supports, signals, poles, blueprint layouts and optional circuit wires.",
   "dependencies": [
     "base >= 2.1.28",
     "? elevated-rails"
