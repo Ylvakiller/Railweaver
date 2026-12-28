@@ -1,0 +1,19 @@
+data:extend{
+  {type="bool-setting",name="railweaver-cliff-explosives",setting_type="runtime-per-user",default_value=false,order="c-d-b"},
+  {type="bool-setting",name="railweaver-disable-in-map-view",setting_type="runtime-per-user",default_value=false,order="c-h"},
+  {type="bool-setting",name="railweaver-roboports",setting_type="runtime-per-user",default_value=true,order="b-c"},
+  {type="bool-setting",name="railweaver-take-from-inventory",setting_type="runtime-per-user",default_value=false,order="c-g"},
+  {type="bool-setting",name="railweaver-clear-built",setting_type="runtime-per-user",default_value=false,order="c-f"},
+  {type="int-setting",name="railweaver-signal-wagons",setting_type="runtime-per-user",default_value=4,minimum_value=1,maximum_value=200,order="a-c"},
+  {type="bool-setting",name="railweaver-signals",setting_type="runtime-per-user",default_value=true,order="a-a"},
+  {type="bool-setting",name="railweaver-poles",setting_type="runtime-per-user",default_value=true,order="b-a"},
+  {type="string-setting",name="railweaver-pole",setting_type="runtime-per-user",default_value="big-electric-pole",allow_blank=false,order="b-b"},
+  {type="bool-setting",name="railweaver-red-wire",setting_type="runtime-per-user",default_value=false,order="b-d"},
+  {type="bool-setting",name="railweaver-green-wire",setting_type="runtime-per-user",default_value=false,order="b-e"},
+  {type="string-setting",name="railweaver-layer",setting_type="runtime-per-user",default_value="current",allowed_values={"current","ground","elevated"},order="c-a"},
+  {type="bool-setting",name="railweaver-supports",setting_type="runtime-per-user",default_value=true,order="c-c"},
+  {type="bool-setting",name="railweaver-landfill",setting_type="runtime-per-user",default_value=false,order="c-d"},
+  {type="string-setting",name="railweaver-landfill-item",setting_type="runtime-per-user",default_value="landfill",allow_blank=false,order="c-e"},
+  {type="bool-setting",name="railweaver-blueprints",setting_type="runtime-per-user",default_value=true,order="d-a"},
+  {type="bool-setting",name="railweaver-use-grid",setting_type="runtime-per-user",default_value=true,order="d-b"}
+}

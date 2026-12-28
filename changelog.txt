@@ -1,0 +1,171 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-28
+  Changes:
+    - Rename the local manual rail layer to Railweaver with its own mod, GUI, shortcut, setting and locale IDs.
+    - Recover surviving Railwright layout slots, names, drafts and loaded layouts using native mod-data migration.
+    - Remove migrated obsolete GUI and pause construction with all old work queues discarded.
+    - Retain the 0.2.11 cliff controls, adaptive elevated supports and other rail-layer features.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.11
+Date: 2026-12-17
+  Features:
+    - Add a per-player Cliff explosives toggle beside Landfill, off by default.
+    - Clear blocking cliffs with researched prototype-specific explosives from selected supply inventories, reserving full footprint costs before clearing.
+    - Prefer cliff-free elevated support positions and adapt span length before considering explosives.
+    - Find a native supported fill order from both ends of a span when necessary to reach a clear support location.
+  Bugfixes:
+    - Preserve existing ghost plans during temporary support/rail probes.
+    - Respect the explosive toggle during queued blueprint revival, and refund unbuilt structure costs when cliff supplies are missing.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.10
+Date: 2026-12-11
+  Features:
+    - Keep Railweaver enabled in map/remote view by default while the character remains physically driving the locomotive.
+    - Add a per-player Disable Railweaver in map view setting, off by default.
+  Bugfixes:
+    - Consistently refuse remote driving, including when the player's body is seated in another train, before construction, delivery or automatic handover.
+    - Anchor work, item sources, obstacle mining and dropped/refunded products to the physical train rather than the map camera.
+    - Cancel physical braking safely on remote driving without modifying the remotely driven train's controls.
+    - Clear trees and rocks beside compatible existing rails at junction startup, with either Mine built obstacles setting, while preserving all tracks.
+    - Respect active collision prototypes and verify the clearing behavior with Squeak Through loaded.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.9
+Date: 2026-12-01
+  Changes:
+    - Save and load the bundled one-track-each-way layout in slot 1 as default; rename only its unchanged old name on upgrade.
+    - Streamline the panel by removing persistent status, layout-summary, placement, elevated-lookahead and corner-check labels.
+    - Require a loaded saved layout before enabling construction through the panel, shortcut or automatic handover.
+    - Send one private save outcome to the requesting player after successful or failed native corner verification.
+    - Preserve loaded saved revisions until Reload, and retain legacy unsaved work as drafts without silently saving it.
+    - Keep the selected saved slot when recovering an unmarked layout that matches multiple slots.
+  Bugfixes:
+    - Keep failed verification and storage outcomes private and preserve previous saves.
+    - Retain actionable messages for construction failures after removing the status display.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.8
+Date: 2026-12-01
+  Features:
+    - Add a Roboports toggle to the panel and per-player settings for both independently spaced ports and snapped blueprint ports.
+    - Pause owned roboport ghost and item-request delivery while disabled, retaining world plans and allowing unrelated construction to continue.
+    - Default all construction supplies, requested items and landfill to cargo-wagon inventories only.
+    - Add a per-player Take from inventory preference, mirrored in the panel, to use personal main inventory first with cargo fallback.
+  Changes:
+    - Recalibrate saved snapped roboport layouts for accurate native placement with ports omitted.
+    - Pause construction and reset obsolete stamp/accessory caches on upgrade while preserving layouts and current delivery plans.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.7
+Date: 2026-11-27
+  Bugfixes:
+    - Reproduce and fix backward roboport placement at an existing junction using the supplied straight/diagonal layouts and area export.
+    - Separate logistics lookback from power-line anchoring: reuse nearby power infrastructure at the current entry instead of routing back to the distant port's pole.
+    - Prevent new initial-leg ports and poles behind the authored starting cross-section; retain corner bridging only for actual turns.
+    - Choose existing supply poles nearest the authored pole position instead of taking an arbitrary covering pole.
+    - Reset obsolete accessory spans and delivery queues on upgrade without deleting world entities or ghost plans.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.6
+Date: 2026-11-27
+  Features:
+    - Enable from an automatic locomotive by taking manual control and applying native braking until stationary; construction starts only after the stop.
+    - Preserve schedule records, groups and interrupts without overwriting train speed.
+    - Show Cancel stop while braking and lock layout edits; keep all construction and ghost delivery paused during the handover.
+    - Cancel on a second toggle, driver exit, train identity change, renewed automatic mode, death, disconnect or configuration change; release owned controls.
+    - Preserve immediate enabling for stopped automatic trains and ordinary manual-driving behavior.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.5
+Date: 2026-11-27
+  Features:
+    - Space unsnapped blueprint roboports independently using their native logistics/network ranges and physical footprints, including modded variants.
+    - Divide spans into equal wire-safe pole intervals; 60-tile spans and 40-tile poles use 30 + 30.
+    - Fit the associated pole line into the roboport's electricity supply area using authored pole types and qualities, or the configured default pole if absent.
+    - Keep native roboport settings and item requests, stable missing-stock ghosts, existing-port lookback and per-row schedules.
+    - Bridge outside corners with connected intermediate ports and power; preserve snapped roboport positions.
+    - Recalibrate stored unsnapped roboport blueprints without changing their exports, saved names or unsaved drafts.
+  Bugfixes:
+    - Recognize existing non-directional entities regardless of an ignored blueprint rotation, preventing rotated pole duplicates and lookup failures.
+    - Keep independently managed roboports out of the ordinary rail-block footprint.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.4
+Date: 2026-11-23
+  Features:
+    - Start players with no existing setup on a saved and loaded two-track right-hand-traffic layout with central big poles and matching diagonal rails.
+    - Copy a cell into a held empty blueprint, preserving its current draft, original chain marker, labels, entity settings and snapping.
+    - Preserve existing custom slots and drafts on upgrade; leave the two spare slots empty for new players.
+    - Select the exported layer using the layer control when a legacy cell contains both variants.
+  Bugfixes:
+    - Preflight stored exports before writing the held blueprint, keeping the blank intact when restoration fails.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.3
+Date: 2026-11-23
+  Features:
+    - Replace shared import and profile selector with three named rows containing Straight, Diagonal, Save and Load controls.
+    - Import directly into a cell with orientation checks, visible changed state and a separate revert to its saved blueprint.
+    - Keep independent row drafts and loaded snapshots; saving requires the sixteen native corner checks and never silently changes the loaded layout.
+    - Show exactly one pressed Load button, with Reload when its saved copy has changed since loading.
+    - Preserve previous slots and unsaved imports on upgrade, and persist drafts and the loaded selection across saves.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.2
+Date: 2026-11-23
+  Features:
+    - Coordinate ground corners from the innermost lane, with a native turn and straight exit before aligning the outgoing blueprint.
+    - Connect every lane between the two cross-sections and verify native connections and lane separation.
+    - Verify and save runs sixteen temporary-world left/right corner tests before replacing a saved slot, with progress and failure reasons.
+    - Accept authored diagonal spacing and stagger when the actual corner geometry is valid.
+  Bugfixes:
+    - Complete the entire coordinated corner before using the route instead of independently joining secondary lanes after turning the driven track.
+    - Move corner starts beyond existing forward straight rails rather than leaving unused corner stubs.
+    - Keep a failed/unpaid corner plan stable while waiting for stock; reverse driving cannot revive corner ghosts.
+    - Preserve saved profiles when corner verification fails.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.1
+Date: 2026-11-23
+  Changes:
+    - Normal construction always places one blueprint-sized unit; without a layout, only the next native rail piece.
+    - Removed manual/automatic distance settings and the hidden 24-tile fallback; the panel reports the current unit.
+    - Snap spacing may be smaller than block extent: place complete overlapping blocks, with no repeated copies while stationary.
+    - Keep automatic elevated support lookahead and paid backwards span filling beyond the normal unit; explain the exception in the panel.
+    - Store one horizontal layout, also used vertically, and one diagonal layout, each rotated natively for other headings.
+    - Merge legacy orientation-specific saved layouts while preserving names and authored diagonals; pause old queued work on upgrade.
+  Bugfixes:
+    - Preserve fractional diagonal rail lengths instead of rounding them into an additional rail piece.
+    - Do not silently grow the current work window when traversing another geometry.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-11-18
+  Features:
+    - Three named saved layout slots, matching horizontal/vertical imports, lane and driving-track detection.
+    - Continuous multi-track corridors with independently spaced poles and signals.
+    - Automatic diagonal phases for simple corridors and native secondary-lane corner connections.
+    - Wagon-based signal spacing and bounded lookback for existing signals and poles.
+    - Natural obstacle mining, inventory/cargo collection, overflow spill, and optional friendly-building mining.
+    - Disconnected-pole chat warnings and rate-limited missing-material warnings with ghosts.
+  Bugfixes:
+    - Reverse driving now pauses all construction, clearing, landfill and ghost revival.
+    - Reference-track length determines automatic lookahead; accessory dimensions cannot create rail gaps.
+    - Blueprint accessories no longer repeat at every rail row or fall back when waiting for snap alignment.
+    - Native geometry caching avoids large speculative rail forests during corner search and survives reload.
+    - Elevated signals use native elevated-socket revival checks, including over water.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.1
+Date: 2026-11-13
+  Features:
+    - Blueprint lookahead is automatic by default, using snap intervals or longitudinal layout footprints.
+    - Added a panel switch and distance readout, retaining manual/fallback distance.
+    - Accounted for heading, layer, paving, rectangular grids and rail-grid alignment.
+    - Added optional paid terrain filling with a panel toggle and prototype-discovered landfill type selector.
+    - Landfill can be excluded from blueprint blocks independently of ordinary paving, while preserving existing terrain plans.
+  Bugfixes:
+    - Long blueprint horizons now progress over bounded work cycles instead of stalling at the former traversal limit.
+    - Request the next local terrain patch asynchronously when a long horizon reaches ungenerated chunks.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-11-13
+  Features:
+    - New manual-driving rail layer using Factorio 2.1's native rail extension geometry.
+    - Ground and elevated rails, 45-degree turns, ramps, signals and poles.
+    - Ahead support planning and paid reverse backfill, including bridges over water.
+    - Chain-signal-marked blueprints, separate orientation/layer slots and full-block snapping.
+    - Native entity settings, qualities, module requests, paving and blueprint wire preservation.
+    - Bounded native connectors for secondary blueprint lanes, with support-aware elevated backfill.
+    - Optional copper/red/green pole runs, per-player settings and train controls.
+    - Inventory-backed construction, rollback and retry without replacing existing factories.

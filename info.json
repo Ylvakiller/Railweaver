@@ -1,0 +1,16 @@
+{
+  "name": "railweaver",
+  "version": "0.3.0",
+  "factorio_version": "2.1",
+  "title": "Railweaver",
+  "author": "Ylvakiller",
+  "description": "A new manual-driving rail layer using Factorio 2.1's native rail planner. Rails, curves, ramps, elevated supports, signals, poles, blueprint layouts and optional circuit wires.",
+  "dependencies": [
+    "base >= 2.1.28",
+    "? elevated-rails"
+  ],
+  "migrates_from": [
+    "railwright"
+  ],
+  "homepage": "https://github.com/Ylvakiller/Railweaver"
+}
