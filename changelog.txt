@@ -1,9 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.2
+Date: 2026-12-28
+  Graphics:
+    - Use dedicated Railweaver icons for the launcher, shortcut bar and shortcut selection, with high-resolution source images.
+  Bugfixes:
+    - Refresh existing launcher buttons so saved games use the Railweaver icon.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.1
 Date: 2026-12-28
   Graphics:
     - Add a winding-rail thumbnail for the mod browser and portal.
-    - Use matching launcher, shortcut and shortcut-selection icons, including existing saved launcher buttons.
 ---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-12-28
