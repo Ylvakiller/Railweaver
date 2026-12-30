@@ -30,13 +30,13 @@ local function rotate(p,direction)
   return {x=p.y,y=-p.x}
 end
 
-local function selected_entities(entities,reference_numbers,omit,managed,ports)
+local function selected_entities(entities,reference_numbers,omit,managed,ports,supports)
   local result=deepcopy(entities)
   if not omit and not managed then return result end
   local kept={};local allowed={}
   for _,entity in ipairs(result) do
     local kind=prototypes.entity[entity.name].type
-    if not (omit and reference_numbers[entity.entity_number]) and not (managed and (kind=="electric-pole" or kind=="rail-signal" or kind=="rail-chain-signal" or ports and kind=="roboport")) then kept[#kept+1]=entity;allowed[entity.entity_number]=true end
+    if not (omit and reference_numbers[entity.entity_number]) and not (managed and (kind=="electric-pole" or kind=="rail-signal" or kind=="rail-chain-signal" or ports and kind=="roboport" or supports and kind=="rail-support")) then kept[#kept+1]=entity;allowed[entity.entity_number]=true end
   end
   for _,entity in ipairs(kept) do
     if entity.wires then
@@ -62,12 +62,16 @@ local function calibrate(surface,export,entities,marker,anchor,reference_numbers
     surface.force_generate_chunk_requests()
     local offsets={full={},accessories={},managed={}}
     local modes={"full","accessories","managed"}
+    if prototypes.entity[anchor.name].type=="elevated-straight-rail" then modes[#modes+1]="managed_supports";offsets.managed_supports={} end
     local has_ports=false;for _,e in ipairs(entities) do if prototypes.entity[e.name].type=="roboport" then has_ports=true end end
-    if has_ports and not ports then modes[#modes+1]="managed_no_roboports";offsets.managed_no_roboports={} end
+    if has_ports and not ports then
+      modes[#modes+1]="managed_no_roboports";offsets.managed_no_roboports={}
+      if offsets.managed_supports then modes[#modes+1]="managed_supports_no_roboports";offsets.managed_supports_no_roboports={} end
+    end
     for _,mode in ipairs(modes) do
-      local managed=mode=="managed" or mode=="managed_no_roboports"
+      local managed=mode=="managed" or mode=="managed_no_roboports" or mode=="managed_supports" or mode=="managed_supports_no_roboports"
       local reference=managed and anchor or marker
-      local content=selected_entities(entities,reference_numbers,mode=="accessories",managed,ports or mode=="managed_no_roboports")
+      local content=selected_entities(entities,reference_numbers,mode=="accessories",managed,ports or mode=="managed_no_roboports" or mode=="managed_supports_no_roboports",mode=="managed_supports" or mode=="managed_supports_no_roboports")
       for _,entity in ipairs(content) do
         if entity.entity_number==reference.entity_number then
           entity.tags=entity.tags or {};entity.tags.railweaver_calibration_marker=true
@@ -318,13 +322,14 @@ function B.import(input,opts)
 end
 
 function B.configure(template)
-  template.managed_poles={};template.managed_roboports={};template.has_roboports=false;template.linear_corridor=#template.lanes>0
+  template.managed_poles={};template.managed_roboports={};template.managed_supports={};template.has_roboports=false;template.linear_corridor=#template.lanes>0
   for _,entity in ipairs(template.entities) do
     local proto=prototypes.entity[entity.name];local kind=proto and proto.type or ""
     if kind=="roboport" then template.has_roboports=true end
+    if kind=="rail-support" then template.managed_supports[#template.managed_supports+1]=deepcopy(entity) end
     if kind=="electric-pole" then template.managed_poles[#template.managed_poles+1]=deepcopy(entity)
     elseif kind=="roboport" and not template.snap then template.managed_roboports[#template.managed_roboports+1]=deepcopy(entity)
-    elseif kind~="rail-signal" and kind~="rail-chain-signal" and (kind~=template.anchor.type or (entity.direction or 0)%8~=template.anchor.direction%8) then template.linear_corridor=false end
+    elseif not (kind=="rail-support" and not template.snap) and kind~="rail-signal" and kind~="rail-chain-signal" and (kind~=template.anchor.type or (entity.direction or 0)%8~=template.anchor.direction%8) then template.linear_corridor=false end
   end
   local a=template.heading*math.pi/8;local fx,fy=math.sin(a),-math.cos(a)
   local function ordered(left,right)
@@ -337,13 +342,13 @@ function B.configure(template)
     return left.entity_number<right.entity_number
   end
   table.sort(template.managed_poles,ordered);table.sort(template.managed_roboports,ordered)
-  template.roboport_policy=2
+  template.roboport_policy=2;template.support_policy=1
 end
 function B.upgrade(template,force)
-  if template.roboport_policy==2 then return template end
+  if template.roboport_policy==2 and (template.layer~="elevated" or template.support_policy==1) then return template end
   local port=false
   for _,e in ipairs(template.entities) do if prototypes.entity[e.name] and prototypes.entity[e.name].type=="roboport" then port=true end end
-  if not port then B.configure(template);template.lookahead_lengths=nil;return template end
+  if not port and template.layer~="elevated" then B.configure(template);template.lookahead_lengths=nil;return template end
   local inv=game.create_inventory(1)
   local ok,result,why=pcall(function()
     if inv[1].import_stack(template.export)~=0 then return nil,"Could not restore stored roboport layout" end
@@ -422,7 +427,7 @@ function B.placement(template,target,heading,opts)
   end
   local source_offset=rotate(template.anchor.position,rotation)
   local origin={x=target_position.x-source_offset.x,y=target_position.y-source_offset.y}
-  local mode=opts.managed and (opts.include_roboports==false and template.snap and template.has_roboports and "managed_no_roboports" or "managed") or opts.omit_reference_rails and "accessories" or "full"
+  local mode=opts.auto_supports and (opts.include_roboports==false and template.snap and template.has_roboports and "managed_supports_no_roboports" or "managed_supports") or opts.managed and (opts.include_roboports==false and template.snap and template.has_roboports and "managed_no_roboports" or "managed") or opts.omit_reference_rails and "accessories" or "full"
   local offset=template.native_offsets and template.native_offsets[mode][rotation]
   if not offset then return nil,"Reload this blueprint to calibrate its native placement pivot." end
   local native_position={x=target_position.x-offset.x,y=target_position.y-offset.y}
@@ -466,7 +471,7 @@ function B.inspect(template,surface,force,plan,opts)
   local function add_ghost(ghost)
     if not seen[ghost] then seen[ghost]=true;result.ghosts[#result.ghosts+1]=ghost end
   end
-  for _,source in ipairs(selected_entities(template.entities,template.reference_rail_numbers,opts.omit_reference_rails,opts.managed,not template.snap or opts.include_roboports==false)) do
+  for _,source in ipairs(selected_entities(template.entities,template.reference_rail_numbers,opts.omit_reference_rails,opts.managed,not template.snap or opts.include_roboports==false,opts.auto_supports)) do
     local offset=rotate(source.position,plan.rotation)
     local point={x=plan.origin.x+offset.x,y=plan.origin.y+offset.y}
     local direction=((source.direction or 0)+plan.rotation)%16
@@ -521,7 +526,7 @@ function B.apply(template,surface,force,target,heading,opts)
     if stack.import_stack(template.export)==1 then error("The stored blueprint could not be imported.") end
     stack.blueprint_absolute_snapping=false
     stack.blueprint_snap_to_grid=nil
-    local entities=selected_entities(template.entities,template.reference_rail_numbers,opts.omit_reference_rails,opts.managed,not template.snap or opts.include_roboports==false)
+    local entities=selected_entities(template.entities,template.reference_rail_numbers,opts.omit_reference_rails,opts.managed,not template.snap or opts.include_roboports==false,opts.auto_supports)
     stack.set_blueprint_entities(entities,false)
     local omitted=omitted_fill_positions(template,plan,opts)
     local existing={}

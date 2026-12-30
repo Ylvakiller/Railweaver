@@ -2,6 +2,7 @@
 -- radii are approximated here: that is especially important for the 16-way
 -- rail ends introduced with the modern curves and half-diagonal rails.
 local R = {}
+local SurfaceRules=require("__railweaver__/scripts/surface-rules")
 
 local function valid_end(rail_end)
   return rail_end and rail_end.valid and rail_end.rail and rail_end.rail.valid
@@ -127,7 +128,7 @@ local function same_position(a,b)
 end
 
 local function parameters(definition,force)
-  return {name=definition.name,position=definition.position,direction=definition.direction,
+  return {name=definition.name,position=definition.position,direction=definition.direction,quality=definition.quality,
     force=force,raise_built=false,create_build_effect_smoke=false,snap_to_grid=false,preserve_ghosts_and_corpses=true,
     build_check_type=defines.build_check_type.ghost_revive}
 end
@@ -140,7 +141,8 @@ end
 
 local function find_existing(surface,def,force)
   for _,entity in pairs(surface.find_entities_filtered{name=def.name,position=def.position,radius=0.05,force=force}) do
-    if entity.valid and same_position(entity.position,def.position) and entity.direction==def.direction then return entity end
+    local modulus=(entity.type=="rail-support" or entity.type:find("straight%-rail")) and 8 or 16
+    if entity.valid and same_position(entity.position,def.position) and entity.direction%modulus==(def.direction or 0)%modulus and (not def.quality or entity.quality.name==def.quality) then return entity end
   end
 end
 
@@ -158,9 +160,11 @@ function R.plan_span(rail_end,planner,steering,target_layer,opts)
   if not valid_end(rail_end) then return nil,"The construction rail end is no longer valid." end
   planner=planner or "rail"
   local item=prototypes.item[planner]
-  local support=item and item.support
+  local support=opts.support_name and prototypes.entity[opts.support_name] or item and item.support
   if not support then return nil,"The selected rail planner has no elevated rail support." end
   local surface,force=rail_end.rail.surface,rail_end.rail.force
+  local restricted=SurfaceRules.reason(surface,support.name) or SurfaceRules.reason(surface,rail_end.rail.name)
+  if restricted then return nil,restricted end
   local created={}
   local function cleanup()
     for i=#created,1,-1 do if created[i].valid then created[i].destroy{raise_destroy=false} end end
@@ -186,7 +190,7 @@ function R.plan_span(rail_end,planner,steering,target_layer,opts)
       end
       local extension,error=R.choose(cursor,planner,current_steering,target_layer)
       if not extension then return nil,error end
-      local def=definition(extension)
+      local def=definition(extension);def.quality=opts.rail_quality
       local existing=find_existing(surface,def,force)
       local entity=existing or create_owned(def)
       if not entity then break end
@@ -198,6 +202,7 @@ function R.plan_span(rail_end,planner,steering,target_layer,opts)
       if cursor.location.rail_layer==defines.rail_layer.elevated then
         local available=R.support_candidates(extension,planner)
         for _,candidate in ipairs(available) do
+          candidate.name=support.name;candidate.quality=opts.support_quality
           candidates[#candidates+1]={support=candidate,count=#rails,length=length,goal=def.goal}
         end
       end

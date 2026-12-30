@@ -9,6 +9,7 @@
 -- leaves blocked or unpaid ghosts and outstanding item requests for later work.
 -- connect_poles(poles, previous, {red?,green?,copper?}) -> last_pole, statistics.
 local C = {}
+local SurfaceRules=require("__railweaver__/scripts/surface-rules")
 local I=require("__railweaver__/scripts/inventory-sources")
 local D=require("__railweaver__/scripts/clearing")
 
@@ -149,9 +150,11 @@ end
 function C.prepare_block(ctx,definitions)
   local invs=inventories(ctx)
   for _,def in ipairs(definitions) do
-    local costs=C.placement_cost(def.name,def.quality)
-    for _,item in ipairs(costs or {}) do
-      if count(invs,item.name,item.quality)>=item.count then D.clear(ctx,{def});break end
+    if not SurfaceRules.reason(ctx.surface,name(def.name)) then
+      local costs=C.placement_cost(def.name,def.quality)
+      for _,item in ipairs(costs or {}) do
+        if count(invs,item.name,item.quality)>=item.count then D.clear(ctx,{def});break end
+      end
     end
   end
 end
@@ -177,7 +180,11 @@ function C.build_batch(ctx,definitions,opts)
       seen[key]=true
       local existing=C.find_existing(ctx,def)
       if existing then reused[#reused+1]=existing
-      else queue[#queue+1]={definition=def,index=index,priority=priority(def)} end
+      else
+        local restricted=SurfaceRules.reason(ctx.surface,name(def.name))
+        if restricted then return {ok=false,entities={},reused=reused,spent={},error=restricted}end
+        queue[#queue+1]={definition=def,index=index,priority=priority(def)}
+      end
     end
   end
   if not opts.preserve_order then
@@ -320,6 +327,7 @@ function C.revive_ghosts(ctx,ghosts,opts)
         elseif scanned>=scan_limit then why="Blueprint scan budget reached"
         elseif ghost.type~="entity-ghost" and ghost.type~="tile-ghost" then why="Unsupported blueprint ghost type"
         elseif ghost.surface~=ctx.surface or ghost.force~=ctx.force then why="Ghost belongs to another surface or force"
+        elseif ghost.type=="entity-ghost" and SurfaceRules.reason(ctx.surface,ghost.ghost_name) then why=SurfaceRules.reason(ctx.surface,ghost.ghost_name)
         else
           scanned=scanned+1
           local ledger={}

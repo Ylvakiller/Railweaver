@@ -1,5 +1,6 @@
 local R=require("__railweaver__/scripts/rail-path")
 local B=require("__railweaver__/scripts/blueprints")
+local LayoutSupports=require("__railweaver__/scripts/layout-supports")
 local C=require("__railweaver__/scripts/construction")
 local H=require("__railweaver__/scripts/lane-layouts")
 local A=require("__railweaver__/scripts/lookahead")
@@ -19,6 +20,27 @@ local Driving=require("__railweaver__/scripts/driving")
 local M={}
 local modes={"current","ground","elevated"}
 local function option(player,name) return player.mod_settings["railweaver-"..name].value end
+local function upgrade_support_layouts(player,state)
+  if state.support_layout_policy==1 then return end
+  local cache={};local changed=false
+  local function upgrade(templates)
+    for key,template in pairs(templates or {})do
+      if template.layer=="elevated" and template.support_policy~=1 then
+        local next_=cache[template.export]
+        if not next_ then next_=B.upgrade(template,player.force);if next_ then cache[template.export]=next_ end end
+        if next_ then templates[key]=copy(next_);templates[key].automatic=template.automatic;changed=true end
+      end
+    end
+  end
+  upgrade(state.templates)
+  for _,profile in pairs(state.profiles or {})do upgrade(profile.templates)end
+  for _,draft in pairs(state.slot_drafts or {})do upgrade(draft.templates)end
+  if changed then
+    state.pending_stamp=nil;state.pending_ghosts=nil;state.pending_corner=nil;state.last_stamps={};state.stamp_keys={};state.stamp_order={}
+    state.lane_history=nil;state.lane_jobs=nil
+  end
+  state.support_layout_policy=1
+end
 local function state_for(player)
   storage.players=storage.players or {}
   local state=storage.players[player.index]
@@ -26,6 +48,7 @@ local function state_for(player)
     state={enabled=false,templates={},profiles={},selected_profile=1,stamp_keys={},stamp_order={},grid_origins={},last_stamps={},status="Disabled",schema_version=2,build_policy=1,layout_policy=1,corner_policy=1,roboport_entry_policy=1,roboport_policy=1,controls_policy=1}
     storage.players[player.index]=state
   end
+  upgrade_support_layouts(player,state)
   return state
 end
 M.state=state_for
@@ -490,17 +513,23 @@ local function finish_stamp(ctx,state)
   if not pending or not pending.rail.valid or pending.surface~=ctx.surface.index then return end
   pending.opts.include_landfill=option(ctx.player,"landfill")
   pending.opts.include_roboports=option(ctx.player,"roboports")
+  pending.opts.auto_supports=pending.template.anchor.type=="elevated-straight-rail" and option(ctx.player,"supports") and (not pending.template.snap or not option(ctx.player,"use-grid"))
   local inspection=B.inspect(pending.template,ctx.surface,ctx.force,pending.plan,pending.opts)
   if not inspection.complete then
     local defs={}
     for _,source in ipairs(pending.template.entities) do
       local kind=prototypes.entity[source.name].type
-      if kind~="electric-pole" and kind~="rail-signal" and kind~="rail-chain-signal" and not (kind=="roboport" and (not pending.template.snap or not option(ctx.player,"roboports"))) then
+      if not (kind=="rail-support" and pending.opts.auto_supports) and kind~="electric-pole" and kind~="rail-signal" and kind~="rail-chain-signal" and not (kind=="roboport" and (not pending.template.snap or not option(ctx.player,"roboports"))) then
         local p=B.rotate(source.position,pending.plan.rotation)
         defs[#defs+1]={name=source.name,quality=source.quality,position={x=pending.plan.origin.x+p.x,y=pending.plan.origin.y+p.y},direction=((source.direction or 0)+pending.plan.rotation)%16}
       end
     end
     C.prepare_block(ctx,defs)
+    if pending.opts.auto_supports then
+      local rails={};for _,def in ipairs(defs)do if prototypes.entity[def.name].type=="elevated-straight-rail"then rails[#rails+1]=def end end
+      local supported=LayoutSupports.build(ctx,pending.template,pending.plan,rails)
+      if not supported.ok then state.extra_note=supported.error;return end
+    end
     local result=B.apply(pending.template,ctx.surface,ctx.force,pending.rail,pending.plan.heading,pending.opts)
     if result then
       state.pending_ghosts=state.pending_ghosts or {}
@@ -620,7 +649,8 @@ local function stamp(ctx,state,player,rail,end_)
   local template,slot=template_for(state,rail,end_)
   if not template then return count(state.templates)>0 end
   local rowplan=B.placement(template,rail,end_.location.direction,{use_grid=false,managed=true,include_roboports=option(player,"roboports")})
-  if rowplan and template.linear_corridor then
+  local auto_supports=template.anchor.type=="elevated-straight-rail" and option(player,"supports") and (not template.snap or not option(player,"use-grid"))
+  if rowplan and template.linear_corridor and (not auto_supports or not template.snap) and (auto_supports or #(template.managed_supports or {})==0) then
     local key=ctx.surface.index..":"..ctx.force.index..":row:"..slot..":"..rowplan.key
     if not state.stamp_keys[key] then
       local definitions={};local refs={};local map={}
@@ -632,7 +662,7 @@ local function stamp(ctx,state,player,rail,end_)
           definitions[#definitions+1]=def;refs[#refs+1]=source.entity_number
         end
       end
-      local result=C.build_batch(ctx,definitions)
+      local result=auto_supports and LayoutSupports.build(ctx,template,rowplan,definitions) or C.build_batch(ctx,definitions)
       if not result.ok then state.extra_note=result.error;return true,false end
       for i,def in ipairs(definitions) do map[refs[i]]=C.find_existing(ctx,def) end
       H.accept(ctx,state,template,rowplan,map)
@@ -642,7 +672,7 @@ local function stamp(ctx,state,player,rail,end_)
     if #(template.tiles or {})==0 then return true,true end
   end
   if state.pending_stamp then return true,false end
-  local opts={use_grid=option(player,"use-grid"),grid_origin=state.grid_origins[slot],include_landfill=option(player,"landfill"),include_roboports=option(player,"roboports"),managed=true}
+  local opts={use_grid=option(player,"use-grid"),grid_origin=state.grid_origins[slot],include_landfill=option(player,"landfill"),include_roboports=option(player,"roboports"),managed=true,auto_supports=auto_supports}
   local placement,err=B.placement(template,rail,end_.location.direction,opts)
   if not placement then state.template_note=tostring(err);return true,true end
   local key=ctx.surface.index..":"..ctx.force.index..":"..slot..":"..placement.key
@@ -658,6 +688,17 @@ local function stamp(ctx,state,player,rail,end_)
     -- rail length. Repeating by that footprint would leave elevated rail gaps.
     local repeat_distance=template.layer=="elevated" and template.rail_length or A.measure(template,false)
     if last and distance(last,rail.position)<math.max(2,repeat_distance or template.repeat_distance or 16)-0.1 then return true end
+  end
+  if auto_supports then
+    local definitions={}
+    for _,source in ipairs(template.entities)do
+      if prototypes.entity[source.name].type=="elevated-straight-rail"then
+        local p=B.rotate(source.position,placement.rotation)
+        definitions[#definitions+1]={name=source.name,quality=source.quality,position={x=placement.origin.x+p.x,y=placement.origin.y+p.y},direction=((source.direction or 0)+placement.rotation)%16}
+      end
+    end
+    local supported=LayoutSupports.build(ctx,template,placement,definitions)
+    if not supported.ok then state.extra_note=supported.error;return true,false end
   end
   local result,apply_error=B.apply(template,ctx.surface,ctx.force,rail,end_.location.direction,opts)
   if not result then state.template_note=tostring(apply_error);return true end
