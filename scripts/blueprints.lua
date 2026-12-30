@@ -471,7 +471,7 @@ function B.inspect(template,surface,force,plan,opts)
     local point={x=plan.origin.x+offset.x,y=plan.origin.y+offset.y}
     local direction=((source.direction or 0)+plan.rotation)%16
     local kind=prototypes.entity[source.name].type
-    local modulus=kind:find("straight%-rail") and 8 or 16
+    local modulus=(kind:find("straight%-rail") or kind=="rail-support") and 8 or 16
     local found
     local function matches(entity,ghost)
       if quality(entity.quality)~=quality(source.quality) then return false end

@@ -512,7 +512,7 @@ local function finish_stamp(ctx,state)
   if inspection.complete and #inspection.ghosts==0 then
     H.accept(ctx,state,pending.template,pending.plan,inspection.entity_map)
     E.place(ctx,state,pending.template,pending.plan,inspection.entity_map)
-    state.pending_stamp=nil
+    state.pending_stamp=nil;state.template_note=nil
   end
 end
 local function revive_pending(ctx,state,player)
@@ -654,7 +654,9 @@ local function stamp(ctx,state,player,rail,end_)
   if state.stamp_keys[key] then return true end
   local last=state.last_stamps[slot]
   if not template.snap or not opts.use_grid then
-    local repeat_distance=A.measure(template,false)
+    -- Columns and staggered lanes can enlarge the footprint without adding
+    -- rail length. Repeating by that footprint would leave elevated rail gaps.
+    local repeat_distance=template.layer=="elevated" and template.rail_length or A.measure(template,false)
     if last and distance(last,rail.position)<math.max(2,repeat_distance or template.repeat_distance or 16)-0.1 then return true end
   end
   local result,apply_error=B.apply(template,ctx.surface,ctx.force,rail,end_.location.direction,opts)
@@ -752,11 +754,15 @@ function M.process(player)
       job=nil
     end
   end
-  local wants_corner=option(player,"blueprints") and count(state.templates)>0 and layer~="elevated" and state.target_heading and end_.location.rail_layer==defines.rail_layer.ground and end_.rail.type=="straight-rail" and math.abs(delta(end_.location.direction,state.target_heading))==2
+  local straight=end_.rail.type=="straight-rail" or end_.rail.type=="elevated-straight-rail"
+  local wants_corner=option(player,"blueprints") and count(state.templates)>0 and target_layer==end_.location.rail_layer and state.target_heading and straight and math.abs(delta(end_.location.direction,state.target_heading))==2
   if not job and (state.pending_corner or wants_corner) then
     local plan,why
     if state.pending_corner and state.pending_corner.surface==ctx.surface.index then plan=state.pending_corner.plan
-    else plan,why=K.plan(state.templates,end_.rail,end_.location.direction,state.target_heading,ctx.force) end
+    else plan,why=K.plan(state.templates,end_.rail,end_.location.direction,state.target_heading,ctx.force,{supports=option(player,"supports"),can_prepare=function(def)
+      if C.find_existing(ctx,def) or ctx.surface.can_place_entity{name=def.name,position=def.position,direction=def.direction,force=ctx.force,build_check_type=defines.build_check_type.ghost_revive} then return true,false end
+      return Clearing.preparable(ctx,def)
+    end}) end
     if not plan then ctx.notify("corner-plan","Cannot build this corner: "..tostring(why));status(player,state,"Corner needs review: "..tostring(why));return end
     local result=C.build_batch(ctx,plan.definitions,{preserve_order=true})
     if not result.ok then
@@ -764,6 +770,15 @@ function M.process(player)
     end
     local paths,error_=K.check(ctx,plan)
     if not paths then C.rollback_result(ctx,result);state.enabled=false;ctx.notify("corner-verification","Construction stopped: corner verification failed: "..tostring(error_));status(player,state,"Corner verification failed: "..tostring(error_));return end
+    if plan.layer=="elevated" then
+      local placement=B.placement(plan.new,plan.exit,plan.target,{use_grid=false,managed=true,include_roboports=option(player,"roboports")})
+      if placement then
+        local inspection=B.inspect(plan.new,ctx.surface,ctx.force,placement,{managed=true,include_roboports=option(player,"roboports"),include_landfill=option(player,"landfill")})
+        if inspection.complete and #inspection.ghosts==0 and (not plan.new.snap or not option(player,"use-grid")) then
+          state.last_stamps[plan.new.slot]={x=plan.exit.x,y=plan.exit.y}
+        end
+      end
+    end
     local path=paths[plan.driving_lane];local indices={}
     for i,rail in ipairs(path) do indices[rail.unit_number]=i end
     job={path=path,indices=indices,target=plan.target,heading=plan.heading,surface=ctx.surface.index,inner_lane=plan.inner_lane}
@@ -870,7 +885,7 @@ function M.tick()
             if ok then
               S.saved(state,job.slot)
               local frame=panel(player);if frame then frame.railweaver_slots["railweaver_name_cell_"..job.slot]["railweaver_name_"..job.slot].text=state.profiles[job.slot].name end
-              state.profiles[job.slot].verification={cases=16,results=job.results,method="inner-lane-v1"}
+              state.profiles[job.slot].verification={cases=#job.results,results=job.results,method="inner-lane-v2"}
               N.send(player,{"railweaver.stored",job.slot,state.profiles[job.slot].name})
             else
               state.verification_note=why;valid=false;N.send(player,{"railweaver.not-stored",job.slot,tostring(why)})

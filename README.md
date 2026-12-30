@@ -1,4 +1,4 @@
-# Railweaver 0.3.2
+# Railweaver 0.3.3
 
 Railweaver is a spiritual successor to F.A.R.L. for Factorio 2.1.28 and later. Build rail corridors while driving manually, including signals, poles and roboports. Elevated tracks and supports are available with Elevated Rails enabled.
 

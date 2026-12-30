@@ -90,7 +90,7 @@ end
 local function same_direction(entity,def)
   if def.direction==nil or not entity.prototype.supports_direction then return true end
   local entity_type=entity.type
-  if entity_type=="straight-rail" or entity_type=="elevated-straight-rail" then
+  if entity_type=="straight-rail" or entity_type=="elevated-straight-rail" or entity_type=="rail-support" then
     return entity.direction%8==def.direction%8
   end
   return entity.direction==def.direction

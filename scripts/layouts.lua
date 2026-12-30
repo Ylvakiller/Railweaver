@@ -56,12 +56,16 @@ function P.ready(templates)
       local group=pairs_[t.layer] or {};pairs_[t.layer]=group;group[t.diagonal and "diagonal" or "horizontal"]=t
     end
   end
-  for _,group in pairs(pairs_) do
-    if group.horizontal and group.diagonal then
+  local summaries={}
+  for _,layer in ipairs{"ground","elevated"} do
+    local group=pairs_[layer]
+    if group then
+      if not group.horizontal or not group.diagonal then return false,"Import matching horizontal and diagonal blueprints for "..layer.." rails before saving" end
       if group.horizontal.signature~=group.diagonal.signature then return false,"Straight and diagonal track directions or accessory types do not match" end
-      return true,group.horizontal.summary
+      summaries[#summaries+1]=group.horizontal.summary
     end
   end
+  if #summaries>0 then return true,table.concat(summaries," / ") end
   return false,"Import matching horizontal and diagonal blueprints before saving"
 end
 function P.store(state,index,templates,name)

@@ -5,6 +5,7 @@ local N=require("__railweaver__/scripts/rail-geometry")
 local B=require("__railweaver__/scripts/blueprints")
 local C=require("__railweaver__/scripts/construction")
 local R=require("__railweaver__/scripts/rail-path")
+local Supports=require("__railweaver__/scripts/corner-supports")
 local K={}
 local EPS=0.002
 local function add(a,b) return {x=a.x+b.x,y=a.y+b.y} end
@@ -16,7 +17,8 @@ local function turn(a,b) return (b-a+8)%16-8 end
 local function vector(h) local a=h*math.pi/8;return {x=math.sin(a),y=-math.cos(a)} end
 local function step(h) local f=vector(h);return {x=math.floor(f.x*math.sqrt(2)+0.5),y=math.floor(f.y*math.sqrt(2)+0.5)} end
 local function node(def,h)
- return {shape=def,location={position=add(def.position,step(h)),direction=h,rail_layer=defines.rail_layer.ground}}
+ local elevated=prototypes.entity[def.name].type:find("^elevated")~=nil
+ return {shape=def,location={position=add(def.position,step(h)),direction=h,rail_layer=elevated and defines.rail_layer.elevated or defines.rail_layer.ground}}
 end
 local function extension(cursor,wanted,steer,force)
  local best,score
@@ -36,21 +38,25 @@ local function append(route,e,quality)
  return {shape=def,location={position={x=e.goal.position.x,y=e.goal.position.y},direction=e.goal.direction,rail_layer=e.goal.rail_layer}}
 end
 local function integer(n) local r=math.floor(n+0.5);return math.abs(n-r)<EPS and r or nil end
-function K.pair(templates,h)
- return templates["ground-"..(h%4==0 and "cardinal" or "diagonal")]
+function K.pair(templates,h,layer)
+ local prefix=(layer=="elevated" or layer==defines.rail_layer.elevated) and "elevated" or "ground"
+ return templates[prefix.."-"..(h%4==0 and "cardinal" or "diagonal")]
 end
-function K.plan(templates,rail,heading,target,force)
- local old,new=K.pair(templates,heading),K.pair(templates,target)
+function K.plan(templates,rail,heading,target,force,opts)
+ opts=opts or {}
+ local layer=prototypes.entity[rail.name].type:find("^elevated") and "elevated" or "ground"
+ local straight=layer=="elevated" and "elevated-straight-rail" or "straight-rail"
+ local old,new=K.pair(templates,heading,layer),K.pair(templates,target,layer)
  if not old or not new then return nil,"Load both horizontal and diagonal layouts." end
  for _,template in ipairs{old,new} do for _,entity in ipairs(template.entities) do
   local kind=prototypes.entity[entity.name].type
   if kind:find("rail") and kind~="rail-signal" and kind~="rail-chain-signal" and kind~="rail-support" then
-   if kind~="straight-rail" or (entity.direction or 0)%8~=template.anchor.direction%8 then return nil,"Automatic corners require parallel straight-rail layouts; use a separate authored block for junctions." end
+   if kind~=straight or (entity.direction or 0)%8~=template.anchor.direction%8 then return nil,"Automatic corners require parallel straight-rail layouts; use a separate authored block for junctions." end
   end
  end end
  if math.abs(turn(heading,target))~=2 then return nil,"Coordinated corners require one 45-degree turn." end
  if #old.lanes~=#new.lanes or old.driving_lane~=new.driving_lane then return nil,"Both layouts must have the same lane count and driving-track ordinal." end
- if old.layer~="ground" or new.layer~="ground" then return nil,"Elevated corner layouts require explicit supports." end
+ if old.layer~=layer or new.layer~=layer then return nil,"The corner layouts must match the current rail layer." end
  local right=turn(heading,target)>0;local inner=right and #old.lanes or 1
  local of,nf=vector(heading),vector(target);local oright={x=-of.y,y=of.x};local nright={x=-nf.y,y=nf.x}
  local ov,nv=step(heading),step(target)
@@ -78,7 +84,7 @@ function K.plan(templates,rail,heading,target,force)
     local count=0
     for _=1,65 do
      local next_=ending.make_copy()
-     if not next_.move_forward(defines.rail_connection_direction.straight) or next_.rail.type~="straight-rail" or next_.location.direction~=heading then break end
+     if not next_.move_forward(defines.rail_connection_direction.straight) or next_.rail.type~=straight or next_.location.direction~=heading then break end
      count=count+1;ending=next_
     end
     if count>64 then return nil,"Move nearer the end of the existing straight before starting a corner." end
@@ -134,12 +140,26 @@ function K.plan(templates,rail,heading,target,force)
   cursors[i]=c
  end
  local drive=old.driving_lane;local pads
+ local minimum_exit={}
+ for i,lane in ipairs(new.lanes)do
+  local behind=0
+  if layer=="elevated" then
+   local f=vector(new.heading);local right_={x=-f.y,y=f.x}
+   for _,entity in ipairs(new.entities)do
+    if entity.name==lane.name then
+     local offset=sub(entity.position,lane.source.position)
+     if math.abs(dot(offset,right_))<EPS then behind=math.max(behind,-dot(offset,f))end
+    end
+   end
+  end
+  minimum_exit[i]=math.ceil(behind/(2*math.sqrt(dot(nv,nv)))-EPS)
+ end
  for advance=0,64 do
   local base=add(cursors[drive].location.position,scale(nv,2*advance));local counts={};local valid=true
   for i,c in ipairs(cursors) do
    local delta=sub(add(base,newpos[i]),c.location.position)
    local n=integer(dot(delta,nv)/(2*dot(nv,nv)))
-   if not n or n<0 or math.abs(dot(delta,nright))>EPS then valid=false;break end
+   if not n or n<minimum_exit[i] or math.abs(dot(delta,nright))>EPS then valid=false;break end
    counts[i]=n
   end
   if valid then pads=counts;break end
@@ -156,8 +176,15 @@ function K.plan(templates,rail,heading,target,force)
  local defs={};local order={inner}
  for offset=1,#paths-1 do order[#order+1]=right and inner-offset or inner+offset end
  for _,i in ipairs(order) do for _,def in ipairs(paths[i]) do defs[#defs+1]=def end end
- return {definitions=defs,paths=paths,driving_lane=drive,inner_lane=inner,inner_start=inner_start,target=target,heading=heading,
+ local plan={definitions=defs,paths=paths,driving_lane=drive,inner_lane=inner,inner_start=inner_start,target=target,heading=heading,layer=layer,
   entry=rail.position,exit=cursors[drive].shape.position,inner_exit=exit.goal.position,old=old,new=new}
+ if layer=="elevated" then
+  if opts.supports==false then return nil,"Enable automatic rail supports to build elevated corners." end
+  local definitions,why,supports=Supports.plan(plan,force,opts)
+  if not definitions then return nil,why end
+  plan.definitions=definitions;plan.supports=supports
+ end
+ return plan
 end
 function K.check(ctx,plan)
  local paths,membership={},{}
@@ -176,7 +203,8 @@ function K.check(ctx,plan)
    if not next_ then return nil,"Lane "..i..": "..tostring(why) end
    ending=next_
   end
-  if ending.location.direction~=plan.target or actual[#actual].type~="straight-rail" then return nil,"Lane "..i.." has no aligned exit straight." end
+  local straight=plan.layer=="elevated" and "elevated-straight-rail" or "straight-rail"
+  if ending.location.direction~=plan.target or actual[#actual].type~=straight then return nil,"Lane "..i.." has no aligned exit straight." end
   paths[i]=actual
  end
  for i,path in ipairs(paths) do for _,rail in ipairs(path) do
