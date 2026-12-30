@@ -2,12 +2,7 @@
 Version: 0.3.3
 Date: 2026-12-30
   Bugfixes:
-    - Space unsnapped elevated layout supports by native reach instead of repeating every blueprint column; preserve authored snapped columns and support prototype qualities.
-    - Enforce prototype surface conditions before construction, ghost revival and obstacle clearing, while retaining native terrain, deep-oil research and cliff checks.
-    - Validate elevated straight/diagonal blueprint pairs on their own rail layer, including all sixteen corner orientations.
-    - Build coordinated elevated corners with native support sockets, legal rail placement order and a clear handoff to the outgoing blueprint.
-    - Repeat elevated blueprints by rail length to avoid gaps caused by staggered lanes or support footprints.
-    - Reuse rail supports facing the opposite direction and clear completed blueprint retry notes.
+    - Worked on elevated rail blueprints, save checking algorithm now properly checks for elevated rails instead of only surface rails
 ---------------------------------------------------------------------------------------------------
 Version: 0.3.2
 Date: 2026-12-28
